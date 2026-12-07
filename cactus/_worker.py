@@ -84,15 +84,20 @@ def _child():
             operation = request.get("operation")
             if operation in ("complete", "complete_audio"):
                 if operation == "complete_audio":
-                    if speech_weights != request["speech_weights"]:
-                        with open(request["speech_weights"], "rb") as model_file:
-                            speech = model_file.read()
-                        if lib.cactus_load(speech, len(speech)) < 0:
-                            raise RuntimeError(lib.cactus_last_error().decode("utf-8", "replace"))
-                        speech_weights = request["speech_weights"]
-                    packed = base64.b64decode(request["audio"], validate=True)
-                    if len(packed) % 4:
-                        raise ValueError("invalid PCM buffer")
+                    try:
+                        packed = base64.b64decode(request["audio"], validate=True)
+                        if len(packed) % 4:
+                            raise ValueError("invalid PCM buffer")
+                        if speech_weights != request["speech_weights"]:
+                            with open(request["speech_weights"], "rb") as model_file:
+                                speech = model_file.read()
+                            if lib.cactus_load(speech, len(speech)) < 0:
+                                speech_weights = None
+                                raise RuntimeError(lib.cactus_last_error().decode("utf-8", "replace"))
+                            speech_weights = request["speech_weights"]
+                    except (OSError, RuntimeError, ValueError) as exc:
+                        _write_message(protocol, {"status": "error", "message": str(exc)})
+                        continue
                     count = len(packed) // 4
                     samples = (ctypes.c_float * max(1, count)).from_buffer_copy(packed or b"\0" * 4)
                     audio = (samples, count)

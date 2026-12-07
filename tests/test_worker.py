@@ -166,6 +166,24 @@ def test_tuned_embeddings_go_through_the_worker(stub_engine, tmp_path):
         worker.close()
 
 
+def test_worker_survives_complete_audio_errors(stub_engine, tmp_path):
+    worker = FineTuneWorker(stub_engine, _weights(tmp_path / "tuned.cact", 5), "", "[]", None, 4096)
+    good_speech = _weights(tmp_path / "good_speech.cact", 9)
+    bad_speech = _weights(tmp_path / "bad_speech.cact", 0)
+    try:
+        pid = worker.pid
+        with pytest.raises(RuntimeError):
+            worker.complete_audio(b"\x00" * 4, tmp_path / "missing.cact", None, None, False, 8)
+        with pytest.raises(RuntimeError, match="stub engine error"):
+            worker.complete_audio(b"\x00" * 4, bad_speech, None, None, False, 8)
+        with pytest.raises(RuntimeError, match="invalid PCM buffer"):
+            worker.complete_audio(b"\x00\x01\x02", good_speech, None, None, False, 8)
+        assert worker._process.poll() is None and worker.pid == pid
+        assert json.loads(worker.complete("still alive", 8))["input"] == "still alive"
+    finally:
+        worker.close()
+
+
 def test_set_threads_reaches_the_engine(monkeypatch):
     calls = []
 
