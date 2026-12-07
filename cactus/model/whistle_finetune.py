@@ -269,7 +269,6 @@ def finetune_main(args):
     backend = jax.default_backend().lower()
     if backend == "metal":
         cfg = replace(cfg, flash=False, remat=False, scan_unroll=max(cfg.enc_layers, cfg.dec_layers))
-    params = jax.device_put(params)
     print(f"  {'backend':<9} {backend}  float32")
 
     splits, skipped = [], 0
@@ -319,11 +318,13 @@ def finetune_main(args):
     model = Whistle(tuned)
     print(f"  {'numerics':<9} CQ W{WEIGHT_BITS} STE + A8 (matches export)")
     paths = lora_target_paths(params)
+    rows = initial_rows(params["embedding"]["embedding"], cfg, tokenizer)
+    params = jax.device_put(params)
     scale = args.lora_alpha / args.lora_rank
     seed = int(getattr(args, "seed", 0))
     rng = _training_rng(seed)
     lora = init_lora(params, paths, args.lora_rank, jax.random.PRNGKey(seed))
-    train = {"lora": lora, "rows": jnp.asarray(initial_rows(params["embedding"]["embedding"], cfg, tokenizer))}
+    train = {"lora": lora, "rows": jnp.asarray(rows)}
     print(f"  {'lora':<9} rank {args.lora_rank}  alpha {args.lora_alpha:g}  {len(paths)} weight groups"
           f"  +{len(train['rows'])} vocabulary rows")
 

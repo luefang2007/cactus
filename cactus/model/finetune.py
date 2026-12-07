@@ -327,14 +327,13 @@ def rung(params, config, layers):
 
 
 def lora_target_paths(params):
-    import jax.numpy as jnp
     from flax.traverse_util import flatten_dict
     flat = flatten_dict(params)
     paths = [path for path in flat
              if path[-1] == "kernel"
              and "layers" in path
              and any(t in path for t in LORA_TARGETS)]
-    paths = [p for p in paths if jnp.max(jnp.abs(flat[p])) > 1e-6]
+    paths = [p for p in paths if np.max(np.abs(np.asarray(flat[p]))) > 1e-6]
     return paths
 
 
@@ -441,7 +440,6 @@ def finetune_local(args, progress=None):
         config.flash = False
         config.remat = False
         config.scan_unroll = config.num_layers
-    params = jax.device_put(params)
     emit(f"  {'backend':<9} {backend}  float32")
     emit(f"  {'depth':<9} {config.num_layers} layers")
     tokenizer = get_tokenizer(config.vocab_size)
@@ -456,6 +454,7 @@ def finetune_local(args, progress=None):
                      kv_bits=getattr(config, "kv_bits", 8))
     emit(f"  {'numerics':<9} CQ W{WEIGHT_BITS} STE + A8 (matches export)")
     paths = lora_target_paths(params)
+    params = jax.device_put(params)
     scale = args.lora_alpha / args.lora_rank
     seed = int(getattr(args, "seed", 0))
     rng = _training_rng(seed)

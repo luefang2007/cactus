@@ -394,3 +394,24 @@ def test_an_adapter_builds_onto_the_base_it_was_tuned_on(tmp_path, monkeypatch, 
     with pytest.raises(Stop):
         whistle_finetune.build_main(_build_args(lora="adapter.safetensors", out="t.cact"))
     assert loaded == [str(recorded) if present else "checkpoints/whistle.safetensors"]
+
+
+def test_whistle_finetune_defers_device_put_until_after_clip_validation(tmp_path, monkeypatch):
+    import jax
+    import numpy as np
+    from cactus.model import whistle_finetune
+    from cactus.model.whistle import WhistleConfig
+
+    empty = tmp_path / "empty.jsonl"
+    empty.write_text("", encoding="utf-8")
+    puts = []
+    monkeypatch.setattr(whistle_finetune, "load_base", lambda path: (
+        {"embedding": {"embedding": np.ones((8, 4), np.float32)}}, WhistleConfig(**TINY, flash=False)))
+    monkeypatch.setattr(jax, "device_put", lambda x, *a, **k: puts.append(x) or x)
+
+    with pytest.raises(SystemExit, match="no usable clips"):
+        whistle_finetune.finetune_main(types.SimpleNamespace(
+            train=str(empty), validation=str(empty), test=str(empty), language="en", tokens=None,
+            checkpoint="fake.safetensors", epochs=1, batch_size=2, lr=1e-3, lora_rank=4, lora_alpha=8.0,
+            seed=0, checkpoint_dir=str(tmp_path), out=str(tmp_path / "a.safetensors")))
+    assert puts == []
