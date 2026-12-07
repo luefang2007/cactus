@@ -122,14 +122,18 @@ class _Stub:
 
 
 @pytest.fixture
-def stub(monkeypatch):
+def stub(monkeypatch, tmp_path):
     engine = _Stub()
+    base = tmp_path / "needle3.cact"
+    base.write_bytes((0x05E12A84).to_bytes(4, "little") + b"base weights")
     monkeypatch.setenv("CACTUS_TELEMETRY", "0")
     # agent_for sets this with setdefault, so claiming it here keeps the change
     # from leaking into the rest of the process.
     monkeypatch.setenv("CACTUS_STRICT_VALIDATE", "1")
     monkeypatch.setattr(runtime, "_lib", lambda generation=2: engine)
+    monkeypatch.setattr(runtime, "_base_weights_path", lambda generation=3: str(base))
     monkeypatch.setattr(runtime, "_active", {})
+    monkeypatch.setattr(runtime, "_loaded_base", {})
     monkeypatch.setattr(_harness, "_agents", {})
 
 
@@ -192,3 +196,9 @@ def test_aggregate_reports_failure_when_any_environment_fails(monkeypatch):
 
     monkeypatch.setattr(environments, "_load", lambda name: _Module(True))
     assert environments.run_tests(verbose=False) is True
+
+
+def test_stub_isolates_base_weights_and_loaded_base(stub, tmp_path):
+    assert runtime._loaded_base == {}
+    assert _harness.run_tests(_synthetic("f", 29, 3), verbose=False) is True
+    assert runtime._loaded_base == {3: str(tmp_path / "needle3.cact")}
