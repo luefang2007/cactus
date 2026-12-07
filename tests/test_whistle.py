@@ -686,6 +686,21 @@ def test_playground_reports_engine_errors_instead_of_raising(capsys):
     assert capsys.readouterr().out == "  audio limit is 30 s\n"
 
 
+def test_playground_reports_wave_errors_instead_of_raising(tmp_path, capsys):
+    from cactus.agent.audio import _read_wav
+    from cactus.cli.speech import show_transcript
+
+    bad = tmp_path / "clip.mp3"
+    bad.write_bytes(b"ID3notawav")
+
+    class Reader:
+        def transcribe(self, audio, **options):
+            _read_wav(audio)
+
+    show_transcript(Reader(), str(bad), {"language": None, "keywords": [], "timestamps": False})
+    assert "is not a WAV file" in capsys.readouterr().out
+
+
 def test_playground_keeps_the_language_when_the_code_is_not_one_of_ours(monkeypatch, capsys):
 
     lines = iter(["/language de", "/language EN", "/language", "/quit"])
@@ -713,6 +728,34 @@ def test_compare_runs_a_file_the_same_way_the_playground_does(monkeypatch, capsy
     monkeypatch.setattr(speech, "load_moonshine", lambda: (45e6, lambda audio: ("", None, None)))
     speech.compare(type("Args", (), {"audio": None, "weights": None})())
     assert read == ["my clips/a b.wav"] and seen == [16000]
+
+
+def test_compare_reports_bad_audio_files_without_exiting(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("numpy")
+    import types
+
+    bad = tmp_path / "clip.mp3"
+    bad.write_bytes(b"ID3notawav")
+    for name in ("whisper", "moonshine_voice"):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    seen = []
+    real_read = speech._read_wav
+
+    def fake_read(path):
+        if path == "good.wav":
+            return [0.0] * 16000
+        return real_read(path)
+
+    monkeypatch.setattr(speech, "run_models", lambda models, audio: seen.append(len(audio)))
+    monkeypatch.setattr(speech, "_read_wav", fake_read)
+    lines = iter([f'/file "{bad}"', "/file good.wav", "/quit"])
+    monkeypatch.setattr(speech, "prompt", lambda: next(lines))
+    monkeypatch.setattr(speech, "load_whistle", lambda weights: (17e6, lambda audio: ("", None, None)))
+    monkeypatch.setattr(speech, "load_whisper", lambda size: (76e6, lambda audio: ("", None, None)))
+    monkeypatch.setattr(speech, "load_moonshine", lambda: (45e6, lambda audio: ("", None, None)))
+    speech.compare(type("Args", (), {"audio": None, "weights": None})())
+    assert "is not a WAV file" in capsys.readouterr().out
+    assert seen == [16000]
 
 
 def test_compare_needs_its_extra(monkeypatch):
