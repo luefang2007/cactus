@@ -43,6 +43,7 @@ def test_speech_weights_come_from_their_own_repo(tmp_path, monkeypatch):
 
     assert fetch.MODEL_REPOS[fetch.WHISTLE] == "Cactus-Compute/whistle"
     monkeypatch.setattr(os.path, "expanduser", lambda path: str(tmp_path))
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     monkeypatch.setattr(cactus, "__file__", str(tmp_path / "package" / "__init__.py"))
     monkeypatch.setattr(fetch, "_register_download", lambda generation: None)
     monkeypatch.delenv("CACTUS_WHISTLE_WEIGHTS", raising=False)
@@ -70,6 +71,7 @@ def test_a_cached_model_still_counts_as_a_download(tmp_path, monkeypatch):
     from cactus.agent import fetch
 
     monkeypatch.setattr(os.path, "expanduser", lambda path: str(tmp_path))
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     monkeypatch.setattr(cactus, "__file__", str(tmp_path / "package" / "__init__.py"))
     monkeypatch.delenv("CACTUS_WHISTLE_WEIGHTS", raising=False)
     import hashlib
@@ -97,6 +99,7 @@ def test_counting_a_download_never_breaks_an_offline_load(tmp_path, monkeypatch)
     from cactus.agent import fetch
 
     monkeypatch.setattr(os.path, "expanduser", lambda path: str(tmp_path))
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     monkeypatch.setattr(cactus, "__file__", str(tmp_path / "package" / "__init__.py"))
     monkeypatch.delenv("CACTUS_WHISTLE_WEIGHTS", raising=False)
     import hashlib

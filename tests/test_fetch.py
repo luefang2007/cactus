@@ -1,4 +1,5 @@
 from cactus.agent import runtime
+import os
 import sys
 
 import pytest
@@ -69,7 +70,7 @@ def test_fetch_checkpoint_prefers_the_checkpoints_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(fetch, "_register_download", lambda generation: None)
     monkeypatch.setattr("huggingface_hub.hf_hub_download", fake_download)
     out = fetch.fetch_checkpoint("needle3.safetensors", str(tmp_path / "dl" / "checkpoints"))
-    assert out.endswith("checkpoints/needle3.safetensors") and open(out, "rb").read() == b"ckpt"
+    assert out.endswith(os.path.join("checkpoints", "needle3.safetensors")) and open(out, "rb").read() == b"ckpt"
 
 
 @pytest.mark.parametrize("model", [3, "whistle", "mirage"])
@@ -185,7 +186,7 @@ def test_engine_gate_finds_the_cache_the_runtime_loads_from(tmp_path, monkeypatc
     monkeypatch.setattr(cactus, "__file__", str(package / "__init__.py"))
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
-    monkeypatch.delenv("CACTUS_LIB_PATH", raising=False)
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     monkeypatch.delenv("CACTUS_LIB_PATH", raising=False)
 
     assert not _engine_available()
@@ -208,6 +209,7 @@ def test_engine_gate_honours_the_library_override(tmp_path, monkeypatch):
     monkeypatch.setattr(cactus, "__file__", str(package / "__init__.py"))
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
 
     engine = tmp_path / fetch._lib_name()
     engine.write_bytes(b"")
@@ -311,8 +313,10 @@ def test_engine_load_falls_back_to_the_other_libc(monkeypatch, tmp_path):
                         lambda version=None, dest_dir=None, tag=None, generation=2: str(good))
     loaded = {}
 
+    musl_suffix = os.path.join("musl", "libcactus.so")
+
     def fake_cdll(path):
-        if path.endswith("musl/libcactus.so"):
+        if path.endswith(musl_suffix):
             loaded["path"] = path
             return "handle"
         raise OSError("Error relocating libcactus.so: strtoll_l: symbol not found")
@@ -320,7 +324,7 @@ def test_engine_load_falls_back_to_the_other_libc(monkeypatch, tmp_path):
     monkeypatch.setattr(ctypes, "CDLL", fake_cdll)
     with pytest.warns(UserWarning, match="using the musllinux"):
         assert runtime._load_cdll(3) == "handle"
-    assert loaded["path"].endswith("musl/libcactus.so")
+    assert loaded["path"].endswith(musl_suffix)
 
 
 def test_android_is_refused_instead_of_being_handed_a_glibc_wheel(monkeypatch):
@@ -446,3 +450,15 @@ def test_corrupt_cached_model_is_repaired_from_the_pinned_revision(tmp_path, mon
     monkeypatch.setattr('huggingface_hub.hf_hub_download', download)
     fetch.fetch_weights(dest_dir=target.parent)
     assert target.read_bytes() == source.read_bytes()
+
+
+def test_cache_root_ignores_empty_xdg_cache_home(tmp_path, monkeypatch):
+    from cactus.agent import fetch
+
+    monkeypatch.setattr(os.path, "expanduser", lambda path: str(tmp_path / ".cache"))
+    monkeypatch.setenv("XDG_CACHE_HOME", "")
+    assert fetch._cache_root() == os.path.join(str(tmp_path / ".cache"), "cactus")
+
+    custom = str(tmp_path / "xdg")
+    monkeypatch.setenv("XDG_CACHE_HOME", custom)
+    assert fetch._cache_root() == os.path.join(custom, "cactus")

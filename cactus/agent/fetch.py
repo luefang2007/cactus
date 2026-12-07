@@ -159,7 +159,7 @@ def engine_wheel(version, tag, generation=3):
 
 
 def _cache_root():
-    return os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "cactus")
+    return os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "cactus")
 
 
 def engine_cache_dir():
