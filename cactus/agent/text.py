@@ -374,7 +374,7 @@ def extract(text: str, schema: type | dict, system: str | None = None,
     With ``strict=True`` (the default), a string value the input never states
     raises :class:`ExtractionValidationError` instead of being returned silently.
     """
-    selected = weights
+    selected = os.fspath(weights) if weights is not None else None
     generation = _weight_generation(selected) if selected else int(generation or 3)
     _track("extract", {"n_tools": 1, "tuned": bool(selected),
                        "generation": generation})

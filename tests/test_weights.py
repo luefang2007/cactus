@@ -180,6 +180,24 @@ def test_extract_uses_an_explicit_tuned_worker(engine, tuned):
                for call in engine if isinstance(call, tuple))
 
 
+def test_extract_reuses_shared_agent_for_pathlike_and_str_weights(engine, tuned, monkeypatch):
+    from pathlib import Path
+    import cactus
+
+    monkeypatch.setattr(text, "_shared", {})
+    schema = {"name": "City", "parameters": {"type": "object",
+                                             "properties": {"city": {"type": "string"}}}}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        assert cactus.extract("the weather in Paris", schema, weights=Path(tuned)) == {
+            "city": "Paris"}
+        assert cactus.extract("the weather in Paris", schema, weights=str(tuned)) == {
+            "city": "Paris"}
+    starts = [call for call in engine if isinstance(call, tuple) and call[0] == "worker_start"]
+    assert len(starts) == 1
+    assert starts[0][3] == tuned
+
+
 def test_legacy_archive_cannot_be_routed_to_the_new_runtime(engine, tmp_path):
     path = tmp_path / "v2.cact"
     path.write_bytes((0x05E12A83).to_bytes(4, "little") + b"legacy weights")
