@@ -311,8 +311,8 @@ def test_agent_extract_carries_its_own_system_facts(engine, monkeypatch):
 
     seen = {}
 
-    def spy(text, schema, system=None, max_new_tokens=512, weights=None, strict=True, generation=None):
-        seen.update(text=text, system=system, weights=weights, strict=strict, generation=generation)
+    def spy(text, schema, system=None, max_new_tokens=512, weights=None, strict=True, generation=None, auto_date=True):
+        seen.update(text=text, system=system, weights=weights, strict=strict, generation=generation, auto_date=auto_date)
         return None
 
     monkeypatch.setattr(text, "extract", spy)
@@ -354,8 +354,8 @@ def test_agent_extract_still_carries_weights_strict_and_generation(engine, tuned
     seen = {}
     monkeypatch.setattr(
         text, "extract",
-        lambda text, schema, system=None, max_new_tokens=512, weights=None, strict=True, generation=None:
-            seen.update(system=system, weights=weights, strict=strict, generation=generation))
+        lambda text, schema, system=None, max_new_tokens=512, weights=None, strict=True, generation=None, auto_date=True:
+            seen.update(system=system, weights=weights, strict=strict, generation=generation, auto_date=auto_date))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         agent = cactus.Needle(tools="[]", weights=tuned, system="device: phone", generation=3)
