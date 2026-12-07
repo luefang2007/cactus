@@ -288,3 +288,24 @@ def test_a_decorated_method_takes_its_arguments_without_self(stub):
     stub.envelopes = [_call("switch", {"room": "den"}), _DONE]
     agent.run("lights in the den")
     assert lights.rooms == ["den"]
+
+
+def test_agent_extract_preserves_auto_date_false(stub):
+    import cactus
+
+    stub.envelopes = [_call("Invoice", {"vendor": "Acme", "due_date": "2031-09-05"})]
+    agent = cactus.Cactus(tools=[Invoice], system="locale: en-US", auto_date=False)
+    result = agent.extract("Invoice from Acme, due 2031-09-05", Invoice)
+
+    assert result == Invoice(vendor="Acme", due_date="2031-09-05")
+    inits = [c[1] for c in stub.calls if c != "reset" and c[0] == "init"]
+    assert inits == ["locale: en-US", "locale: en-US"]
+
+
+def test_close_clears_active_agent_reference(stub):
+    import cactus
+
+    agent = cactus.Cactus(tools=[Invoice], auto_date=False)
+    assert runtime._active.get(3) is agent
+    agent.close()
+    assert runtime._active.get(3) is None
