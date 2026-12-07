@@ -1,6 +1,28 @@
 import numpy as np
 
 
+def test_finetune_local_validates_args_and_out_path_before_loading(tmp_path, monkeypatch):
+    import types
+    import pytest
+    from cactus.model import finetune, run
+
+    def fail_load(*args, **kwargs):
+        raise AssertionError("load_checkpoint should not be called for invalid arguments")
+
+    monkeypatch.setattr(run, "load_checkpoint", fail_load)
+    base_args = dict(
+        jsonl_path=str(tmp_path / "data.jsonl"), checkpoint="fake.safetensors",
+        epochs=1, batch_size=2, lr=1e-3, lora_rank=4, lora_alpha=8.0, max_len=128,
+        generate=0, model=None, checkpoint_dir=str(tmp_path), out=str(tmp_path / "a.safetensors"),
+    )
+    with pytest.raises(SystemExit, match="--epochs and --batch-size"):
+        finetune.finetune_local(types.SimpleNamespace(**{**base_args, "epochs": 0}))
+    with pytest.raises(SystemExit, match="--epochs and --batch-size"):
+        finetune.finetune_local(types.SimpleNamespace(**{**base_args, "batch_size": 0}))
+    with pytest.raises(SystemExit, match=".safetensors"):
+        finetune.finetune_local(types.SimpleNamespace(**{**base_args, "out": str(tmp_path / "a.pt")}))
+
+
 def test_lora_target_paths_selects_projection_kernels():
     import jax.numpy as jnp
     from cactus.model.finetune import lora_target_paths

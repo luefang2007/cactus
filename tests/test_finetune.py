@@ -54,6 +54,16 @@ def test_finetune_writes_adapter(tiny_checkpoint, tmp_path):
         assert "A" in value and "B" in value
 
 
+def test_finetune_creates_parent_directory_for_custom_out(tiny_checkpoint, tmp_path):
+    from cactus.model.finetune import finetune_local
+
+    data = tmp_path / "data.jsonl"
+    _write_data(data)
+    out = tmp_path / "nested" / "adapters" / "custom.safetensors"
+    finetune_local(_finetune_args(data, tiny_checkpoint, out, tmp_path / "unused_ck"))
+    assert out.exists()
+
+
 def test_finetune_then_build_merges(tiny_checkpoint, tmp_path, published_base):
     from cactus.model.build import build_main
     from cactus.model.finetune import finetune_local

@@ -3,7 +3,7 @@ import functools
 import json
 import os
 
-from .checkpoints import write_adapter
+from .checkpoints import is_safetensors, write_adapter
 import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -427,6 +427,12 @@ def finetune_local(args, progress=None):
         if progress:
             progress(msg)
 
+    if args.epochs < 1 or args.batch_size < 1:
+        raise SystemExit("--epochs and --batch-size must be at least 1")
+    out = args.out or os.path.join(args.checkpoint_dir, "needle_lora.safetensors")
+    if not is_safetensors(out):
+        raise SystemExit(f"--out must be a .safetensors file, got {out}")
+
     base_path = args.checkpoint or DEFAULT_BASE
     data_path = args.jsonl_path
     if getattr(args, "generate", 0):
@@ -524,8 +530,7 @@ def finetune_local(args, progress=None):
             emit(f"  {'accuracy':<9} {correct}/{total} held-out calls exact, scored on the "
                  f"W{WEIGHT_BITS} weights the archive ships")
 
-    os.makedirs(args.checkpoint_dir, exist_ok=True)
-    out = args.out or os.path.join(args.checkpoint_dir, "needle_lora.safetensors")
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     write_adapter(out, {
         "lora": {"/".join(p): {"A": np.asarray(v["A"]), "B": np.asarray(v["B"])}
                  for p, v in lora.items()},
