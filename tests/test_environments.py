@@ -178,6 +178,26 @@ def test_min_confidence_keeps_a_call_at_the_threshold(stub):
     assert _harness.run_tests(module, 0.9, verbose=False) is True
 
 
+def test_none_confidence_passes_at_zero_gate_and_refuses_above_zero(stub, monkeypatch):
+    class _Uncalibrated(_Stub):
+        def cactus_complete(self, text, *args):
+            buffer = args[-2]
+            buffer.value = json.dumps({
+                "type": "call",
+                "confidence": None,
+                "function_calls": [_MATCHING],
+            }).encode("utf-8")
+            return 0
+
+    monkeypatch.setattr(runtime, "_lib", lambda generation=2: _Uncalibrated())
+    module = types.SimpleNamespace(
+        __name__="f", TOOLS=[set_level], SYSTEM="",
+        TEST_CASES=[{"query": _PASS, "calls": [_MATCHING], "category": "positive"}])
+
+    assert _harness.run_tests(module, 0.0, verbose=False) is True
+    assert _harness.run_tests(module, 0.4, verbose=False) is False
+
+
 def test_aggregate_reports_failure_when_any_environment_fails(monkeypatch):
     class _Module:
         def __init__(self, ok):

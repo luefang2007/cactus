@@ -42,7 +42,8 @@ def run_tests(module, min_confidence=0.0, verbose=True):
         validation = response.get("validation") or {}
         if got and (validation.get("ungrounded") or validation.get("negation")):
             got = []
-        if got and response.get("confidence", 0.0) < min_confidence:
+        confidence = response.get("confidence")
+        if got and (0.0 if confidence is None else confidence) < min_confidence:
             got = []
         want = case["calls"]
         ok = sorted(_key(c) for c in got) == sorted(_key(c) for c in want)
