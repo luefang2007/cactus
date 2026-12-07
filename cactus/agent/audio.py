@@ -20,12 +20,21 @@ def _wav_chunks(path):
         at += 8 + size + (size & 1)
     if data[:4] != b"RIFF" or data[8:12] != b"WAVE" or b"fmt " not in chunks or b"data" not in chunks:
         raise wave.Error(f"{path} is not a WAV file")
-    tag, channels, rate, _, align, _ = struct.unpack_from("<HHIIHH", chunks[b"fmt "])
+    fmt = chunks[b"fmt "]
+    if len(fmt) < 16:
+        raise wave.Error(f"{path} has a truncated WAV header")
+    tag, channels, rate, _, align, _ = struct.unpack_from("<HHIIHH", fmt)
     if tag == 0xFFFE:
-        tag = struct.unpack_from("<H", chunks[b"fmt "], 24)[0]
+        if len(fmt) < 26:
+            raise wave.Error(f"{path} has a truncated WAV header")
+        tag = struct.unpack_from("<H", fmt, 24)[0]
+    if channels <= 0 or rate <= 0 or align <= 0 or align % channels != 0:
+        raise wave.Error(f"{path} has an invalid WAV format header")
     width = align // channels
     if (tag, width) not in _WAV_TYPES:
         raise wave.Error(f"{path} is not integer PCM or float WAV")
+    if len(chunks[b"data"]) % (channels * width) != 0:
+        raise wave.Error(f"{path} has a truncated WAV data chunk")
     return tag, channels, width, rate, chunks[b"data"]
 
 

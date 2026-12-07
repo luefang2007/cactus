@@ -223,6 +223,28 @@ def test_files_that_are_not_pcm_or_float_wav_fail(tmp_path):
     assert len(_read_wav(str(path))) == 0
 
 
+def test_malformed_wav_chunks_raise_wave_error(tmp_path):
+    from cactus.agent.audio import _read_wav
+
+    def raw_wav(fmt_body, data_body):
+        body = (b"WAVE" + b"fmt " + struct.pack("<I", len(fmt_body)) + fmt_body
+                + b"data" + struct.pack("<I", len(data_body)) + data_body)
+        return b"RIFF" + struct.pack("<I", len(body)) + body
+
+    path = tmp_path / "malformed.wav"
+    cases = (
+        raw_wav(b"\x01\x00\x01\x00", b"\x00\x00"),
+        raw_wav(struct.pack("<HHIIHH", 1, 0, 16000, 0, 2, 16), b"\x00\x00"),
+        raw_wav(struct.pack("<HHIIHH", 1, 1, 0, 0, 2, 16), b"\x00\x00"),
+        raw_wav(struct.pack("<HHIIHH", 0xFFFE, 1, 16000, 32000, 2, 16), b"\x00\x00"),
+        raw_wav(struct.pack("<HHIIHH", 1, 1, 16000, 32000, 2, 16), b"\x01\x02\x03"),
+    )
+    for blob in cases:
+        path.write_bytes(blob)
+        with pytest.raises(wave.Error):
+            _read_wav(str(path))
+
+
 def test_samples_accept_lists_arrays_and_float32_bytes():
     from cactus.agent.whistle import _samples
 
