@@ -411,7 +411,7 @@ def build_main(args):
         out = os.path.join(folder, fetch.base_weights(fetch.WHISTLE))
     else:
         out = args.out
-    if not args.lora and (not layers or layers == read_layers(base_archive)):
+    if not getattr(args, "checkpoint", None) and not args.lora and (not layers or layers == read_layers(base_archive)):
         if not out:
             raise SystemExit("pass --out <archive.cact>, or --platform to build a runnable folder")
         shutil.copyfile(base_archive, out)

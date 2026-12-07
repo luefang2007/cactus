@@ -142,6 +142,26 @@ def test_build_without_an_adapter_copies_the_published_archive(published_whistle
 
 
 @pytest.mark.slow
+def test_build_explicit_checkpoint_exports_instead_of_copying_base(tiny_whistle, published_whistle, tmp_path, monkeypatch):
+    from cactus.model import whistle_finetune
+    from cactus.model.export import read_export
+
+    loaded = []
+    real_load = whistle_finetune.load_base
+
+    def spy_load(path):
+        loaded.append(path)
+        return real_load(path)
+
+    monkeypatch.setattr(whistle_finetune, "load_base", spy_load)
+    out = str(tmp_path / "explicit_whistle.cact")
+    whistle_finetune.build_main(_build_args(checkpoint=tiny_whistle, out=out))
+    assert loaded == [tiny_whistle]
+    header, _ = read_export(out)
+    assert header["num_layers"] == TINY["dec_layers"]
+
+
+@pytest.mark.slow
 def test_build_layers_exports_a_decoder_rung(tiny_whistle, published_whistle, tmp_path):
     from cactus.model.export import read_export
     from cactus.model.whistle_finetune import build_main

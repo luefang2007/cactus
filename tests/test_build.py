@@ -27,6 +27,31 @@ def test_build_exports_loadable_cact(tiny_checkpoint, tmp_path, published_base):
     assert published_base == [(3, True)]
 
 
+def test_build_explicit_checkpoint_exports_instead_of_copying_base(tiny_checkpoint, tmp_path, published_base, monkeypatch):
+    from cactus.model.build import build_main
+    from cactus.model.export import read_export
+    from cactus.model import run
+
+    loaded = []
+    real_load = run.load_checkpoint
+
+    def spy_load(path, return_run=False):
+        loaded.append(path)
+        return real_load(path, return_run=return_run)
+
+    monkeypatch.setattr(run, "load_checkpoint", spy_load)
+    out = str(tmp_path / "explicit.cact")
+    build_main(_build_args(tiny_checkpoint, out))
+    assert loaded == [tiny_checkpoint]
+    header, _ = read_export(out)
+    assert header["num_layers"] == 4
+
+    base_copy = str(tmp_path / "base_copy.cact")
+    build_main(_build_args(None, base_copy))
+    assert loaded == [tiny_checkpoint]
+    assert os.path.exists(base_copy)
+
+
 def test_load_checkpoint_drops_the_mtp_block(tiny_checkpoint, tmp_path):
     import numpy as np
     from cactus.model.run import load_checkpoint

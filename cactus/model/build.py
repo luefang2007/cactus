@@ -5,8 +5,9 @@ from ..agent import fetch
 
 
 def build_main(args):
+    checkpoint = getattr(args, "checkpoint", None)
     layers = getattr(args, "layers", None)
-    if args.lora or layers:
+    if checkpoint or args.lora or layers:
         from .finetune import DEFAULT_BASE, merge_lora, rung
         import jax.numpy as jnp
         from .architecture import ConfidenceHead, effective_kv_window
@@ -26,7 +27,7 @@ def build_main(args):
         out = os.path.join(folder, fetch.base_weights(3))
     else:
         out = args.out
-    if not args.lora and (not layers or layers == read_layers(base_archive)):
+    if not checkpoint and not args.lora and (not layers or layers == read_layers(base_archive)):
         if not out:
             raise SystemExit("pass --out <archive.cact>, or --platform to build a runnable folder")
         shutil.copyfile(base_archive, out)
