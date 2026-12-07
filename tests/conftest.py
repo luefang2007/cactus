@@ -122,8 +122,8 @@ def _fake_cact(path, heads):
     add(1, (4,), struct.pack("<4e", 0, 0, 0, 0))
     if heads:
         add(1, (len(heads),), struct.pack(f"<{len(heads)}e", *heads))
-        for _ in heads:
-            for _ in range(6):
+        for code in heads:
+            for _ in range(7 if code == 3 else 6):
                 add(1, (2,), struct.pack("<2e", 0, 0))
     add(4, (3,), b"tok")
     head = struct.calcsize(header_fmt) + struct.calcsize(record_fmt) * len(records)

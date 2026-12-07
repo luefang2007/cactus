@@ -44,6 +44,7 @@ _CACT_HEADER = "<48If"
 _CACT_RECORD = "<BBHIIIIQQII"
 _CACT_FP16, _CACT_RAW = 1, 4
 _CONFIDENCE_HEAD_CODE = 2
+_HEAD_TENSORS = {1: 6, 2: 6, 3: 7}
 
 
 def _confidence_head_present(path):
@@ -61,16 +62,25 @@ def _confidence_head_present(path):
         records = [struct.unpack(_CACT_RECORD, handle.read(size)) for _ in range(num_tensors)]
         if not records or records[-1][0] != _CACT_RAW:
             return False
-        for heads in (1, 2, 3):
-            index = num_tensors - 2 - 6 * heads
-            if index < 0:
-                continue
-            dtype, ndim, _, length = records[index][:4]
-            if dtype != _CACT_FP16 or ndim != 1 or length != heads:
-                continue
-            handle.seek(records[index][7])
-            codes = struct.unpack(f"<{heads}e", handle.read(2 * heads))
-            return _CONFIDENCE_HEAD_CODE in {int(round(c)) for c in codes}
+        for heads in (3, 2, 1):
+            for extra in (1, 0):
+                total = 6 * heads + extra
+                index = num_tensors - 2 - total
+                if index < 0:
+                    continue
+                dtype, ndim, _, length = records[index][:4]
+                if dtype != _CACT_FP16 or ndim != 1 or length != heads:
+                    continue
+                handle.seek(records[index][7])
+                raw = handle.read(2 * heads)
+                if len(raw) != 2 * heads:
+                    continue
+                raw_codes = struct.unpack(f"<{heads}e", raw)
+                if not all(c in _HEAD_TENSORS for c in raw_codes):
+                    continue
+                codes = [int(c) for c in raw_codes]
+                if len(set(codes)) == heads and sum(_HEAD_TENSORS[c] for c in codes) == total:
+                    return _CONFIDENCE_HEAD_CODE in codes
     return False
 
 

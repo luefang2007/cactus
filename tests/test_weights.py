@@ -260,6 +260,24 @@ def test_platform_tuned_archive_keeps_confidence(engine, tmp_path, fake_cact):
     assert uncalibrated.complete("hello").get("confidence", "kept") is None
 
 
+def test_confidence_head_detected_when_router_head_is_present(engine, tmp_path, fake_cact):
+    import cactus
+
+    fake_cact(tmp_path / "all_heads.cact", [1, 2, 3])
+    fake_cact(tmp_path / "conf_router.cact", [2, 3])
+    fake_cact(tmp_path / "router_only.cact", [3])
+
+    for name in ("all_heads.cact", "conf_router.cact"):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            calibrated = cactus.Needle(tools="[]", weights=str(tmp_path / name))
+        assert calibrated.complete("hello").get("confidence") is not None
+
+    with pytest.warns(UserWarning, match="confidence as None"):
+        uncalibrated = cactus.Needle(tools="[]", weights=str(tmp_path / "router_only.cact"))
+    assert uncalibrated.complete("hello").get("confidence", "kept") is None
+
+
 def test_stateless_agent_resets_before_every_query(engine):
     import cactus
 
